@@ -1,0 +1,908 @@
+\documentclass{book}
+\usepackage[
+    paper=a4paper,
+    left=25mm,
+    right=25mm,
+    top=25mm,
+    bottom=25mm
+]{geometry}
+\usepackage{circuitikz}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{blkarray}
+\usepackage[utf8x]{inputenc}
+\usepackage{hyperref}
+
+\newcommand{\matout}[1]{\mbox{\scriptsize#1}}
+
+\begin{document}
+
+\title{Pneumatic Modified Nodal Analysis}
+
+\author{Tóth János, 2025-2026}
+\date{}
+
+\maketitle
+
+\chapter{Modified Nodal Analysis (MNA)}
+
+MNA:
+
+\begin{equation}
+\underline{\underline{G}}\underline{x}(t) + \underline{\underline{C}}\underline{\dot{x}}(t) + f(\underline{x}(t)) = \underline{b}(t)
+\end{equation}
+
+where:
+
+$\underline{x}$ - vector of unknowns\\
+$\underline{\underline{G}}$ - matrix of static, linear elements\\
+$\underline{\underline{C}}$ - matrix of dynamic, linear elements\\
+$f$ - vector of nonlinear algebraic functions\\
+$\underline{b}$ - vector of sources\\
+
+\section{Solving the MNA equations}
+
+\subsection{Static}
+
+When $\underline{\underline{C}} = \underline{\underline{0}}$ and $f(\underline{x}(t)) \equiv \underline{0}$, then the equation becomes:
+
+\begin{equation}
+\underline{\underline{G}}\underline{x}(t) = \underline{b}(t)
+\end{equation}
+
+which is a system of linear algebraic equations, and the solution is:
+
+\begin{equation}
+\underline{x}(t) = \underline{\underline{G}}^{-1} \underline{b}(t)
+\end{equation}
+
+The theoretical solution involnes inverting the $\underline{\underline{G}}$ matrix, which is a numerically unstable procedure, using LU decomposition with partial pivoting  instead.
+
+\subsection{Linear transiet}
+
+When $f(\underline{x}(t)) \equiv \underline{0}$, then the equation becomes:
+
+\begin{equation}
+\underline{\underline{G}}\underline{x}(t) + \underline{\underline{C}}\underline{\dot{x}}(t) = \underline{b}(t)
+\end{equation}
+
+whic is a system of Differential-Algebraic Equations (DAEs).
+
+To solve this a numerical integration method is must be used.
+
+\subsubsection{Implicit Euler Method (Backward Euler Method)}
+
+The implicit methods are numerically more stable than the explicit ones.
+
+Approximate the derivative at the current time step $t_{n}$ using the solution from the previous step $t_{n-1}$:
+
+\begin{equation}
+\underline{\dot{x}}(t) = \frac{\mathrm{d}\underline{x}(t)}{\mathrm{d}t} \approx \frac{\underline{x}_n - \underline{x}_{n-1}}{\Delta t}
+\end{equation}
+
+Substitute this approximation back into the MNA DAE:
+
+\begin{equation}
+\underline{\underline{G}}\underline{x}_n + \underline{\underline{C}} \left( \frac{\underline{x}_n - \underline{x}_{n-1}}{\Delta t} \right) = \underline{b}_n
+\end{equation}
+
+Solve the algebraic system by earranging the equation to isolate the unknown vector $\underline{x}_n$ on the left
+
+\begin{equation}
+\left(\underline{\underline{G}} + \frac{1}{\Delta t} \underline{\underline{C}} \right) \underline{x}_n = \underline{b}_n + \frac{1}{\Delta t} \underline{\underline{C}} \underline{x}_{n-1}
+\end{equation}
+
+This gives you a new, simple linear algebraic system at each time step $t_n$:
+
+\begin{equation}
+\underline{\underline{G}}^{\prime} \underline{x}_n = \underline{b}_n^{\prime}
+\end{equation}
+
+and the solution is:
+
+\begin{equation}
+\underline{x}_n = \underline{\underline{G}}^{\prime-1} \underline{b}_n^{\prime}
+\end{equation}
+
+Then, you increment time, set $\underline{x}_{n-1} = \underline{x}_n$, and repeat the process.
+
+\subsection{Nonlinear transiet}
+
+Using the Backward Euler approximation:
+
+\begin{equation}
+\underline{\underline{G}}\underline{x}_n + \underline{\underline{C}} \left( \frac{\underline{x}_n - \underline{x}_{n-1}}{\Delta t} \right) + f(\underline{x}_n)= \underline{b}_n
+\end{equation}
+
+We can calculate the $R(\underline{x}_n)$ residuals:
+
+\begin{equation}
+R(\underline{x}_n) =\left(\underline{\underline{G}} + \frac{1}{\Delta t} \underline{\underline{C}} \right) \underline{x}_n  + f(\underline{x}_n)- \left( \underline{b}_n + \frac{1}{\Delta t} \underline{\underline{C}} \underline{x}_{n-1} \right)
+\end{equation}
+
+We say we found a solution when  $R(\underline{x}_n) = 0$, meaning we have to solve:
+
+\begin{equation}
+\left(\underline{\underline{G}} + \frac{1}{\Delta t} \underline{\underline{C}} \right) \underline{x}_n  + f(\underline{x}_n)- \left( \underline{b}_n + \frac{1}{\Delta t} \underline{\underline{C}} \underline{x}_{n-1} \right) = 0
+\end{equation}
+
+We can use the Newton-Raphson method to find the roots.
+
+The initial guess of the $\underline{x}_{n-1}$ is $\underline{x}_{n}^0$.
+
+It is an iterative method, for each iteration $i$ in a timestep, we need to assemble the Jacobian $\underline{\underline{J}}^i$ matrix:
+
+\begin{equation}
+\underline{\underline{J}}^i = \frac{\partial R^i}{\partial \underline{x}} = \left(\underline{\underline{G}} + \frac{1}{\Delta t} \underline{\underline{C}} \right) + \frac{\partial f(\underline{x}_n^i)}{\partial \underline{x}}
+\end{equation}
+
+Then solve:
+
+\begin{equation}
+\underline{\underline{J}}^i  \Delta \underline{x}^i = -R^i
+\end{equation}
+
+where the solution:
+
+\begin{equation}
+ \Delta \underline{x}^i ={\underline{\underline{J}}^i}^{-1} (-R^i)
+\end{equation}
+
+we can use the LU decomposition with partial pivoting.
+
+Update the solution:
+
+\begin{equation}
+\underline{x}_n^{i+1} = \underline{x}_n^i +  \Delta \underline{x}^i
+\end{equation}
+
+Check for convergence:
+
+\begin{equation}
+\left|\Delta \underline{x}^i\right| < \varepsilon
+\end{equation}
+
+if it is true, end the iteration.
+
+Where $\left|\Delta \underline{x}^i\right|$ is the L2 (Euclidean) norm:
+
+\begin{equation}
+\left|\Delta \underline{x}^i\right| = \sqrt{\sum_{j=1}^{n} (\Delta x_j^i)^2}
+\end{equation}
+
+\chapter{Electronical elements}
+
+\section{Linear Resistor}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$, a=$+$] (1,0)
+          to [european resistor, l=$R$, a=$\rightarrow$] (3,0)
+          to [short, -o, l=node $j$, a=$-$] (4,0);
+\end{circuitikz}
+\end{center}
+
+Equations:
+
+\begin{equation}
+i = \frac{1}{R}U = g U
+\end{equation}
+
+and
+
+\begin{equation}
+U = U_i - U_j
+\end{equation}
+
+Stamp:
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [european resistor] (3,0)
+          to [short, -o, l=node $j$] (4,0);
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} & \\
+    \begin{block}{c[ccccc]}
+                        & \ddots &    &        &    & \\
+    \matout{\text{row $i$}}  & & +g & \cdots & -g & \\
+                        &          	&  \vdots  &   \ddots &   \vdots   & \\
+      \matout{\text{row $j$}} &        	& -g & \cdots & +g & \\
+                         &       	&     &        &    & \ddots\\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{G}}$}
+\end{equation}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [european resistor] (3,0)
+          to (4,0) node[ground]{};
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cccc}
+    & & \matout{\text{col $i$}} &  \\
+    \begin{block}{c[ccc]}
+                        & \ddots &    &  \\
+    \matout{\text{row $i$}}  & &  +g &  \\
+                        &          	&   &  \ddots  \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{G}}$}
+\end{equation}
+
+\section{Linear Capacitor}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$, a=$+$] (1,0)
+          to [capacitor, l=$C$, a=$\rightarrow$] (3,0)
+          to [short, -o, l=node $j$, a=$-$] (4,0);
+\end{circuitikz}
+\end{center}
+
+Equations:
+
+\begin{equation}
+i(t) = \frac{\mathrm{d}Q}{\mathrm{d}t}
+\end{equation}
+
+\begin{equation}
+Q(t) = C U(t)
+\end{equation}
+
+\begin{equation}
+i(t) = C \frac{\mathrm{d}U}{\mathrm{d}t}
+\end{equation}
+
+and
+
+\begin{equation}
+U = U_i - U_j
+\end{equation}
+
+Stamp:
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [capacitor] (3,0)
+          to [short, -o, l=node $j$] (4,0);
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} & \\
+    \begin{block}{c[ccccc]}
+                        & \ddots &    &        &    & \\
+    \matout{\text{row $i$}}  & & +C & \cdots & -C & \\
+                        &          	&  \vdots  &   \ddots &   \vdots   & \\
+      \matout{\text{row $j$}} &        	& -C & \cdots & +C & \\
+                         &       	&     &        &    & \ddots\\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{C}}$}
+\end{equation}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [capacitor] (3,0)
+          to (4,0) node[ground]{};
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cccc}
+    & & \matout{\text{col $i$}} &  \\
+    \begin{block}{c[ccc]}
+                        & \ddots &    &  \\
+    \matout{\text{row $i$}}  & &  +C &  \\
+                        &          	&   &  \ddots  \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{C}}$}
+\end{equation}
+
+\section{Ideal Voltage Source}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$, a=$+$] (1,0)
+          to [european voltage source, l=$U$, a=$\rightarrow$] (3,0)
+          to [short, -o, l=node $j$, a=$-$] (4,0);
+\end{circuitikz}
+\end{center}
+
+Equations:
+
+Stamp:
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [european voltage source] (3,0)
+          to [short, -o, l=node $j$] (4,0);
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{ccccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} &  & \matout{\text{new col}}\\
+    \begin{block}{c[cccccc]}
+                        & \ddots &    &        &    &  & \\
+    \matout{\text{row $i$}}  & &  &  &  & & +1 \\
+                        &          	&    &   \ddots &   & & \vdots  \\
+      \matout{\text{row $j$}} &        	& &  & & & -1\\
+                         &       	&     &        &    & \ddots & \vdots \\
+       \matout{\text{new row}}                   &  & +1    & \cdots       &  -1   & \cdots  & 0 \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{G}}$}
+\end{equation}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cc}
+    \begin{block}{c[c]}
+                        &   \\
+                        &   \\
+                        &   \vdots \\
+                        &  \\
+                        &   \vdots \\
+       \matout{\text{new row}} & U \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{b}$}
+\end{equation}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [european voltage source] (3,0)
+          to (4,0) node[ground]{};
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{ccccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} &  & \matout{\text{new col}}\\
+    \begin{block}{c[cccccc]}
+                        & \ddots &    &        &    &  & \\
+    \matout{\text{row $i$}}  & &  &  &  & & +1 \\
+                        &          	&    &   \ddots &   & & \vdots  \\
+      \matout{\text{row $j$}} &        	& &  & & & 0\\
+                         &       	&     &        &    & \ddots & \vdots \\
+       \matout{\text{new row}}                   &  & +1    & \cdots       &  0   & \cdots  & 0 \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{G}}$}
+\end{equation}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cc}
+    \begin{block}{c[c]}
+                        &   \\
+                        &   \\
+                        &   \vdots \\
+                        &  \\
+                        &   \vdots \\
+       \matout{\text{new row}} & U \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{b}$}
+\end{equation}
+
+\section{Nonlinear Resistor}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$, a=$+$] (1,0)
+          to [ageneric, a=$\rightarrow$] (3,0)
+          to [short, -o, l=node $j$, a=$-$] (4,0);
+\end{circuitikz}
+\end{center}
+
+Equations:
+
+\begin{equation}
+i = \phi(U_i, U_j)
+\end{equation}
+
+and
+
+\begin{equation}
+U = U_i - U_j
+\end{equation}
+
+Stamp:
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [ageneric] (3,0)
+          to [short, -o, l=node $j$] (4,0);
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cc}
+    \begin{block}{c[c]}
+                        &   \vdots \\
+     \matout{\text{row $i$}}  &  + \phi(U_i, U_j) \\
+                        &   \vdots \\
+      \matout{\text{row $j$}}  &  - \phi(U_i, U_j) \\
+                        &   \vdots \\
+    \end{block}
+\end{blockarray}
+}_\text{$f(\underline{x}(t)$}
+\end{equation}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [ageneric] (3,0)
+          to (4,0) node[ground]{};
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cc}
+    \begin{block}{c[c]}
+                        &   \vdots \\
+     \matout{\text{row $i$}}  &  + \phi(U_i, U_j) \\
+                        &   \vdots \\
+    \end{block}
+\end{blockarray}
+}_\text{$f(\underline{x}(t)$}
+\end{equation}
+
+\section{Nonlinear Capacitor}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$, a=$+$] (1,0)
+          to [polar capacitor, a=$\rightarrow$] (3,0)
+          to [short, -o, l=node $j$, a=$-$] (4,0);
+\end{circuitikz}
+\end{center}
+
+Equations:
+
+\begin{equation}
+i(t) = \frac{\mathrm{d}Q}{\mathrm{d}t}
+\end{equation}
+
+\begin{equation}
+Q(t) = \phi(U(t))
+\end{equation}
+
+and
+
+\begin{equation}
+U = U_i - U_j
+\end{equation}
+
+Stamp:
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [polar capacitor] (3,0)
+          to [short, -o, l=node $j$] (4,0);
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{ccccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} &  & \matout{\text{new col}}\\
+    \begin{block}{c[cccccc]}
+                        & \ddots &    &        &    &  & \\
+    \matout{\text{row $i$}}  & &  &  &  & & 0 \\
+                        &          	&    &   \ddots &   & & \vdots  \\
+      \matout{\text{row $j$}} &        	& &  & & & 0\\
+                         &       	&     &        &    & \ddots & \vdots \\
+       \matout{\text{new row}}                   &  & 0    & \cdots       &  0   & \cdots  & -1 \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{G}}$}
+\end{equation}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{ccccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} &  & \matout{\text{new col}}\\
+    \begin{block}{c[cccccc]}
+                        & \ddots &    &        &    &  & \\
+    \matout{\text{row $i$}}  & &  &  &  & & +1 \\
+                        &          	&    &   \ddots &   & & \vdots  \\
+      \matout{\text{row $j$}} &        	& &  & & & -1\\
+                         &       	&     &        &    & \ddots & \vdots \\
+       \matout{\text{new row}}                   &  & 0    & \cdots       &  0   & \cdots  & 0 \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{C}}$}
+\end{equation}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cc}
+    \begin{block}{c[c]}
+                        &   \\
+                        &   \\
+                        &   \vdots \\
+                        &  \\
+                        &   \vdots \\
+       \matout{\text{new row}} & \phi(U(t)) \\
+    \end{block}
+\end{blockarray}
+}_\text{$f(\underline{x}(t)$}
+\end{equation}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [polar capacitor] (3,0)
+          to (4,0) node[ground]{};
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{ccccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} &  & \matout{\text{new col}}\\
+    \begin{block}{c[cccccc]}
+                        & \ddots &    &        &    &  & \\
+    \matout{\text{row $i$}}  & &  &  &  & & 0 \\
+                        &          	&    &   \ddots &   & & \vdots  \\
+      \matout{\text{row $j$}} &        	& &  & & & 0\\
+                         &       	&     &        &    & \ddots & \vdots \\
+       \matout{\text{new row}}                   &  & 0    & \cdots       &  0   & \cdots  & -1 \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{G}}$}
+\end{equation}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{ccccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} &  & \matout{\text{new col}}\\
+    \begin{block}{c[cccccc]}
+                        & \ddots &    &        &    &  & \\
+    \matout{\text{row $i$}}  & &  &  &  & & +1 \\
+                        &          	&    &   \ddots &   & & \vdots  \\
+      \matout{\text{row $j$}} &        	& &  & & & 0\\
+                         &       	&     &        &    & \ddots & \vdots \\
+       \matout{\text{new row}}                   &  & 0    & \cdots       &  0   & \cdots  & 0 \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{C}}$}
+\end{equation}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cc}
+    \begin{block}{c[c]}
+                        &   \\
+                        &   \\
+                        &   \vdots \\
+                        &  \\
+                        &   \vdots \\
+       \matout{\text{new row}} & \phi(U(t)) \\
+    \end{block}
+\end{blockarray}
+}_\text{$f(\underline{x}(t)$}
+\end{equation}
+
+\chapter{Pneumatical elements}
+
+\section{Orifice}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$, a=$p_i$] (1,0)
+          to [ageneric, l=$C$, a=$\rightarrow$] (3,0)
+          to [short, -o, l=node $j$, a=$p_j$] (4,0);
+\end{circuitikz}
+\end{center}
+
+From ISO 6358 for isothermic conditions (flow from $p_1$ to $p_2$):
+
+\url{https://www.mathworks.com/help/simscape/ref/constantareapneumaticorificeiso6358.html}
+
+\begin{equation}
+\dot{m} = \phi(p_1, p_2) = 
+\begin{cases}
+	k p_1 \left(1- \dfrac{p_2}{p_2} \right) & \text{if $\dfrac{p_2}{p_1} > \beta$}\\
+	C \rho_0 p_1  & \text{if $\beta > \dfrac{p_2}{p_1} > b$}\\
+	C \rho_0 p_1 \sqrt{1-\left( \frac{\dfrac{p_2}{p_1} - b}{1-b}\right)^2} & \text{if $\dfrac{p_2}{p_1} \leq b$}
+\end{cases}
+\end{equation}
+where:
+
+\begin{subequations}
+\begin{eqnarray}
+k = \dfrac{1}{1-\beta} C \rho \sqrt{1-\left(\dfrac{\beta-b}{1-b} \right)^2} \\
+p_1 = \mathrm{max}(p_i, p_j) \\
+p_2 = \mathrm{min}(p_i, p_j) \\
+\dot{m}_\rightarrow = \mathrm{sign}(p_i-p_j)
+\end{eqnarray}
+\end{subequations}
+Stamp:
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [ageneric] (3,0)
+          to [short, -o, l=node $j$] (4,0);
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cc}
+    \begin{block}{c[c]}
+                        &   \vdots \\
+     \matout{\text{row $i$}}  &  + \phi(p_1, p_2) \\
+                        &   \vdots \\
+      \matout{\text{row $j$}}  &  - \phi(p_1, p_2) \\
+                        &   \vdots \\
+    \end{block}
+\end{blockarray}
+}_\text{$f(\underline{x}(t)$}
+\end{equation}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [ageneric] (3,0)
+          to (4,0) node[sground]{};
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cc}
+    \begin{block}{c[c]}
+                        &   \vdots \\
+     \matout{\text{row $i$}}  &  + \phi(p_1, p_2) \\
+                        &   \vdots \\
+    \end{block}
+\end{blockarray}
+}_\text{$f(\underline{x}(t)$}
+\end{equation}
+
+\section{Linear Tank}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$, a=$+$] (1,0)
+          to [capacitor, l=$V$, a=$\rightarrow$] (3,0)
+          to [short, -o, l=node $j$, a=$-$] (4,0);
+\end{circuitikz}
+\end{center}
+
+Equations (isotherm):
+
+\begin{equation}
+p V = m R T \implies \dot{m} = \frac{V}{RT} \dot{p}
+\end{equation}
+
+Stamp:
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [capacitor] (3,0)
+          to [short, -o, l=node $j$] (4,0);
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} & \\
+    \begin{block}{c[ccccc]}
+                        & \ddots &    &        &    & \\
+    \matout{\text{row $i$}}  & & +\frac{V}{RT} & \cdots & -\frac{V}{RT} & \\
+                        &          	&  \vdots  &   \ddots &   \vdots   & \\
+      \matout{\text{row $j$}} &        	& -\frac{V}{RT} & \cdots & +\frac{V}{RT} & \\
+                         &       	&     &        &    & \ddots\\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{C}}$}
+\end{equation}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [capacitor] (3,0)
+          to (4,0) node[sground]{};
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cccc}
+    & & \matout{\text{col $i$}} &  \\
+    \begin{block}{c[ccc]}
+                        & \ddots &    &  \\
+    \matout{\text{row $i$}}  & &  +\frac{V}{RT} &  \\
+                        &          	&   &  \ddots  \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{C}}$}
+\end{equation}
+
+\section{Ideal Pressure Source}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$, a=$+$] (1,0)
+          to [european voltage source, l=$p$, a=$\rightarrow$] (3,0)
+          to [short, -o, l=node $j$, a=$-$] (4,0);
+\end{circuitikz}
+\end{center}
+
+Equations:
+
+Stamp:
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [european voltage source] (3,0)
+          to [short, -o, l=node $j$] (4,0);
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{ccccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} &  & \matout{\text{new col}}\\
+    \begin{block}{c[cccccc]}
+                        & \ddots &    &        &    &  & \\
+    \matout{\text{row $i$}}  & &  &  &  & & +1 \\
+                        &          	&    &   \ddots &   & & \vdots  \\
+      \matout{\text{row $j$}} &        	& &  & & & -1\\
+                         &       	&     &        &    & \ddots & \vdots \\
+       \matout{\text{new row}}                   &  & +1    & \cdots       &  -1   & \cdots  & 0 \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{G}}$}
+\end{equation}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cc}
+    \begin{block}{c[c]}
+                        &   \\
+                        &   \\
+                        &   \vdots \\
+                        &  \\
+                        &   \vdots \\
+       \matout{\text{new row}} & p \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{b}$}
+\end{equation}
+
+\begin{center}
+\begin{circuitikz}
+\draw
+    (0,0) to [short, o-, l=node $i$] (1,0)
+          to [european voltage source] (3,0)
+          to (4,0) node[sground]{};
+\end{circuitikz}
+\end{center}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{ccccccc}
+    & & \matout{\text{col $i$}} & & \matout{\text{col $j$}} &  & \matout{\text{new col}}\\
+    \begin{block}{c[cccccc]}
+                        & \ddots &    &        &    &  & \\
+    \matout{\text{row $i$}}  & &  &  &  & & +1 \\
+                        &          	&    &   \ddots &   & & \vdots  \\
+      \matout{\text{row $j$}} &        	& &  & & & 0\\
+                         &       	&     &        &    & \ddots & \vdots \\
+       \matout{\text{new row}}                   &  & +1    & \cdots       &  0   & \cdots  & 0 \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{\underline{G}}$}
+\end{equation}
+
+\begin{equation}
+\underbrace{
+\begin{blockarray}{cc}
+    \begin{block}{c[c]}
+                        &   \\
+                        &   \\
+                        &   \vdots \\
+                        &  \\
+                        &   \vdots \\
+       \matout{\text{new row}} & p \\
+    \end{block}
+\end{blockarray}
+}_\text{$\underline{b}$}
+\end{equation}
+
+\section{Single Acting Cylinder}
+
+Then single acting cylinder is modeled as a resistance and a varible volume tank with a force.
+
+Equations:
+
+\begin{equation}
+m\ddot{q}  = pA - k \dot{q} - cq
+\end{equation}
+
+Solution using implicit Eluer (Backward Euler) method since it is more numerically stable than Forward Euler.
+
+The discrete equations for Backward Euler are:
+\begin{itemize}
+\item velocity $v_n = v_{n-1} + a_n \Delta t \implies a_n = \dfrac{v_n - v_{n-1}}{\Delta t}$
+\item position $q_n = q_{n-1} + v_n \Delta t$
+\end{itemize}
+
+Substituting these into the mechanical force balance equation:
+
+\begin{equation}
+m \left( \frac{v_n - v_{n-1}}{\Delta t} \right)  = p  A - k v_n - c (q_{n-1} + v_n \Delta t)
+\end{equation}
+
+Solving for the unknown $v_n$:
+
+\begin{equation}
+v_n = \frac{p_n A + m\dfrac{v_{n-1}}{\Delta t} - c q_{n-1}}{\dfrac{m}{\Delta t} + k + c\Delta t}
+\end{equation}
+
+from that we can compute the position hence:
+
+\begin{equation}
+ q_n = q_{n-1} + v_n \Delta t
+\end{equation}
+
+\end{document}
