@@ -1,0 +1,20 @@
+[
+    {
+        "type": "V",
+        "name": "V1",
+        "nodes": [1, 0],
+        "value": 5.0
+    },
+    {
+        "type": "R",
+        "name": "R1",
+        "nodes": [1, 2],
+        "value": 1000.0
+    },
+    {
+        "type": "C",
+        "name": "C1",
+        "nodes": [2, 0],
+        "value": 1e-8
+    }
+]
