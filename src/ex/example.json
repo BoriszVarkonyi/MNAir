@@ -1,0 +1,47 @@
+[
+    {
+        "c_type": "I",
+        "name": "I1",
+        "nodes": [
+            1,
+            0
+        ],
+        "value": 0.01
+    },
+    {
+        "c_type": "R",
+        "name": "R1",
+        "nodes": [
+            1,
+            2
+        ],
+        "value": 10.0
+    },
+    {
+        "c_type": "R",
+        "name": "R2",
+        "nodes": [
+            2,
+            3
+        ],
+        "value": 20.0
+    },
+    {
+        "c_type": "C",
+        "name": "C1",
+        "nodes": [
+            3,
+            4
+        ],
+        "value": 0.1
+    },
+    {
+        "c_type": "R",
+        "name": "R3",
+        "nodes": [
+            4,
+            0
+        ],
+        "value": 100
+    }
+]
